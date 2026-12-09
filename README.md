@@ -97,7 +97,9 @@ The local `server.js` keeps its own append-only log in `data/results.jsonl`
 appended too — the host can press "Void result" on an entry in the History
 view, which appends a tombstone entry (`void: true, supersedes: <id>`). The
 original entry stays in the log (audit trail intact), and the season ranking
-ignores voided/superseded entries.
+ignores voided/superseded entries. A void can itself be undone with "Undo
+void", which appends a correction entry superseding the tombstone — the
+original result counts again.
 
 ## Navigating between views
 

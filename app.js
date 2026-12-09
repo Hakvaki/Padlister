@@ -203,6 +203,23 @@ async function voidResult(id) {
   render();
 }
 
+async function undoVoid(tombstone) {
+  const entry = {
+    endedAt: new Date().toISOString(),
+    mode: tombstone.mode || "classic",
+    players: [],
+    matches: [],
+    standings: [],
+    winner: "",
+    correction: true,
+    reinstates: tombstone.supersedes,
+    supersedes: tombstone.id,
+  };
+  await archiveResult(entry);
+  historyCache = null;
+  render();
+}
+
 async function maybeArchive() {
   if (!isBrowser() || !state || state.resultArchived) return;
   const done = state.mode === "endless" ? state.finished : isTournamentComplete(state.matches);
@@ -477,8 +494,7 @@ function renderHistory() {
     historyList.appendChild(p);
     return;
   }
-  const superseded = new Set();
-  for (const r of sorted) if (r.supersedes) superseded.add(r.supersedes);
+  const superseded = supersededIds(sorted);
   for (const r of sorted) {
     const div = document.createElement("div");
     div.className = "history-item" + (r.void || superseded.has(r.id) ? " voided" : "");
@@ -490,11 +506,12 @@ function renderHistory() {
     winner.textContent = r.void ? "Voided" : `🏆 ${r.winner}`;
     main.append(winner, document.createTextNode(` — ${r.mode === "endless" ? "Endless" : "Classic"} · ${date}`));
     if (r.void) main.append(document.createTextNode(" (correction entry)"));
+    else if (r.correction) main.append(document.createTextNode(" (undo-void entry)"));
     else if (superseded.has(r.id)) main.append(document.createTextNode(" (superseded)"));
     const sub = document.createElement("div");
     sub.textContent = scoreLine;
     div.append(main, sub);
-    if (isHost && !r.void && !superseded.has(r.id)) {
+    if (isHost && !r.void && !r.correction && !superseded.has(r.id)) {
       const btn = document.createElement("button");
       btn.className = "btn small";
       btn.textContent = "Void result";
@@ -502,6 +519,15 @@ function renderHistory() {
         voidResult(r.id).catch(() => {});
       });
       div.appendChild(btn);
+    }
+    if (isHost && r.void && !superseded.has(r.id)) {
+      const undo = document.createElement("button");
+      undo.className = "btn small";
+      undo.textContent = "Undo void";
+      undo.addEventListener("click", () => {
+        undoVoid(r).catch(() => {});
+      });
+      div.appendChild(undo);
     }
     historyList.appendChild(div);
   }

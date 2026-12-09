@@ -17,6 +17,7 @@ const {
   buildResult,
   sealResult,
   computeSeasonRanking,
+  effectiveResults,
   PAIRINGS,
 } = require("../logic.js");
 const nodeCrypto = require("node:crypto");
@@ -257,6 +258,12 @@ async function testResultSealingAndRanking() {
   const afterVoid = computeSeasonRanking([withId, { ...r2, id: "xyz" }, tombstone]);
   assert.equal(afterVoid[0].tournaments, 1, "superseded result is excluded from the ranking");
   assert.equal(afterVoid[0].points, 13);
+
+  const undo = { id: "ghi", correction: true, reinstates: "abc", supersedes: "def", standings: [], void: false };
+  const afterUndo = computeSeasonRanking([withId, { ...r2, id: "xyz" }, tombstone, undo]);
+  assert.equal(afterUndo[0].tournaments, 2, "undo-void reinstates the original result");
+  assert.equal(afterUndo[0].points, 26);
+  assert.deepEqual(effectiveResults([withId, tombstone, undo]).map((r) => r.id), ["abc"], "only the reinstated original counts; correction entries never do");
 }
 
 testJoinCodeGeneration();

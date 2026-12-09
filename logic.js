@@ -152,10 +152,23 @@ async function sealResult(result) {
   return sealed;
 }
 
-function effectiveResults(results) {
+function supersededIds(results) {
+  // A void tombstone supersedes its target unless the tombstone itself has
+  // been superseded (an "undo void" correction entry).
+  const tombstoneByTarget = new Map();
+  for (const r of results) if (r.void && r.supersedes) tombstoneByTarget.set(r.supersedes, r.id);
+  const tombstoneIds = new Set(tombstoneByTarget.values());
+  const deadTombstones = new Set();
+  for (const r of results) if (r.supersedes && tombstoneIds.has(r.supersedes)) deadTombstones.add(r.supersedes);
   const superseded = new Set();
-  for (const r of results) if (r.supersedes) superseded.add(r.supersedes);
-  return results.filter((r) => !r.void && !superseded.has(r.id));
+  for (const [target, tomb] of tombstoneByTarget) if (!deadTombstones.has(tomb)) superseded.add(target);
+  return superseded;
+}
+
+function effectiveResults(results) {
+  // Correction entries (void/undo markers) never count as results themselves.
+  const superseded = supersededIds(results);
+  return results.filter((r) => !r.void && !r.correction && !superseded.has(r.id));
 }
 
 function computeSeasonRanking(results) {
@@ -227,5 +240,5 @@ function isTournamentComplete(matches) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { generateSchedule, createMatch, generateRound, generateRounds, isValidMode, isValidPlayerCount, isValidCourtCount, isValidSinglesCount, isValidScore, computeStandings, isTournamentComplete, generateJoinCode, hashJoinCode, sha256Hex, buildResult, sealResult, computeSeasonRanking, effectiveResults, MIN_PLAYERS, MAX_PLAYERS, MAX_COURTS, PAIRINGS };
+  module.exports = { generateSchedule, createMatch, generateRound, generateRounds, isValidMode, isValidPlayerCount, isValidCourtCount, isValidSinglesCount, isValidScore, computeStandings, isTournamentComplete, generateJoinCode, hashJoinCode, sha256Hex, buildResult, sealResult, computeSeasonRanking, effectiveResults, supersededIds, MIN_PLAYERS, MAX_PLAYERS, MAX_COURTS, PAIRINGS };
 }
